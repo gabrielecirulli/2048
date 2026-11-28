@@ -1,0 +1,21 @@
+{
+  "slug": "2048-vortex",
+  "title": "2048",
+  "summary": "Slide and merge matching tiles to reach the 2048 tile.",
+  "genres": ["Puzzle"],
+  "tags": ["Single player"],
+  "input": "Keyboard or touch",
+  "releaseDate": "2026-11-28",
+  "buildDir": ".",
+  "entry": "index.html",
+  "mediaDir": "arcade-art",
+  "cover": "cover.webp",
+  "coverAlt": "A 2048 game board with numbered tiles from 2 up to 2048.",
+  "source": {
+    "repository": "Volcar144/2048-vortex"
+  },
+  "controls": [
+    ["Move", "Arrow keys, WASD, HJKL or swipe"],
+    ["New game", "R or the New Game button"]
+  ]
+}

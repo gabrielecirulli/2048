@@ -6,7 +6,7 @@
   "tags": ["Single player"],
   "input": "Keyboard or touch",
   "releaseDate": "2026-11-28",
-  "buildDir": ".",
+  "buildDir": "dist",
   "entry": "index.html",
   "mediaDir": "arcade-art",
   "cover": "cover.webp",

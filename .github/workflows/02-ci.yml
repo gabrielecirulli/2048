@@ -1,0 +1,33 @@
+# Phase 2 - Continuous Integration
+# Builds the Docker image and smoke-tests it on every pull request
+# and on every push to the main branch.
+name: "Phase 2 - CI"
+
+on:
+  pull_request:
+  push:
+    branches: [ "master", "main" ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Build image
+        run: docker build -t game2048:ci .
+
+      - name: Run container
+        run: docker run -d --name web -p 8080:80 game2048:ci
+
+      - name: Smoke test
+        run: |
+          sleep 3
+          curl -sf http://localhost:8080 | grep -q "2048"
+          echo "Smoke test passed"
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker logs web || true

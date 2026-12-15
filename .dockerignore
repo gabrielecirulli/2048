@@ -1,0 +1,9 @@
+.git
+.github
+.aws
+aws
+scripts
+Dockerfile
+*.sh
+*.md
+Rakefile

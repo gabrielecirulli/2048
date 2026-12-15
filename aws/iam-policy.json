@@ -1,0 +1,21 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Sid": "EcrLogin", "Effect": "Allow",
+      "Action": "ecr:GetAuthorizationToken", "Resource": "*" },
+    { "Sid": "EcrPush", "Effect": "Allow",
+      "Action": [ "ecr:BatchCheckLayerAvailability", "ecr:InitiateLayerUpload",
+                  "ecr:UploadLayerPart", "ecr:CompleteLayerUpload",
+                  "ecr:PutImage", "ecr:BatchGetImage" ],
+      "Resource": "arn:aws:ecr:REGION:ACCOUNT_ID:repository/game2048-STUDENT_ID" },
+    { "Sid": "EcsDeploy", "Effect": "Allow",
+      "Action": [ "ecs:RegisterTaskDefinition", "ecs:DescribeTaskDefinition",
+                  "ecs:UpdateService", "ecs:DescribeServices",
+                  "ecs:ListTasks", "ecs:DescribeTasks",
+                  "ec2:DescribeNetworkInterfaces" ],
+      "Resource": "*" },
+    { "Sid": "PassTaskRole", "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::ACCOUNT_ID:role/ecsTaskExecutionRole" }
+  ]
+}

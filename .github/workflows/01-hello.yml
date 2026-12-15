@@ -1,0 +1,22 @@
+# Phase 1 - Your first workflow
+# Runs on every push and from the "Run workflow" button.
+name: "Phase 1 - Hello Actions"
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  hello:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Say hello
+        run: |
+          echo "Hello from ${{ github.actor }}"
+          echo "Commit ${{ github.sha }} on branch ${{ github.ref_name }}"
+
+      - name: Inspect the runner
+        run: |
+          uname -a
+          docker --version
+          aws --version

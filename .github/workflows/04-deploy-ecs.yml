@@ -1,0 +1,80 @@
+# Phase 4 - Continuous Deployment: update the ECS service
+# Starts automatically when "Phase 3 - Push to ECR" finishes successfully.
+# Can also be run manually with any image tag (useful for rollbacks).
+name: "Phase 4 - Deploy to ECS"
+
+on:
+  workflow_run:
+    workflows: [ "Phase 3 - Push to ECR" ]
+    types: [ completed ]
+  workflow_dispatch:
+    inputs:
+      image-tag:
+        description: "Image tag to deploy (a commit SHA, or latest)"
+        required: true
+        default: "latest"
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+  ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+  ECS_SERVICE: ${{ vars.ECS_SERVICE }}
+  ECS_TASK_DEFINITION: .aws/task-definition.json
+  CONTAINER_NAME: web
+  IMAGE_TAG: ${{ github.event.workflow_run.head_sha || inputs.image-tag }}
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    # Bonus B1: uncomment to require manual approval before every deploy
+    # environment: production
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          # aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Render new task definition
+        id: task-def
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: ${{ env.ECS_TASK_DEFINITION }}
+          container-name: ${{ env.CONTAINER_NAME }}
+          image: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ env.IMAGE_TAG }}
+
+      - name: Deploy to Amazon ECS
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.task-def.outputs.task-definition }}
+          service: ${{ env.ECS_SERVICE }}
+          cluster: ${{ env.ECS_CLUSTER }}
+          wait-for-service-stability: true
+
+      - name: Print the public IP of the new task
+        run: |
+          TASK=$(aws ecs list-tasks --cluster "$ECS_CLUSTER" \
+            --service-name "$ECS_SERVICE" --desired-status RUNNING \
+            --query 'taskArns[0]' --output text)
+          Q="tasks[0].attachments[0].details[?name=='networkInterfaceId'].value"
+          ENI=$(aws ecs describe-tasks --cluster "$ECS_CLUSTER" \
+            --tasks "$TASK" --query "$Q" --output text)
+          IP=$(aws ec2 describe-network-interfaces --network-interface-ids "$ENI" \
+            --query 'NetworkInterfaces[0].Association.PublicIp' --output text)
+          echo "Game URL: http://$IP"
+          echo "### Deployed \`$IMAGE_TAG\` -> http://$IP" >> $GITHUB_STEP_SUMMARY

@@ -1,0 +1,53 @@
+# Phase 3 - Continuous Delivery: push the image to Amazon ECR
+# Starts automatically when "Phase 2 - CI" finishes successfully on the main branch.
+# The image is tagged with the commit SHA that CI tested, plus "latest".
+name: "Phase 3 - Push to ECR"
+
+on:
+  workflow_run:
+    workflows: [ "Phase 2 - CI" ]
+    types: [ completed ]
+    branches: [ "master", "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+  # SHA of the commit CI tested (or the current commit when run manually)
+  COMMIT_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  push:
+    # Skip if CI failed
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the tested commit
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ env.COMMIT_SHA }}
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          # Learner Lab only: uncomment the next line and add the secret
+          # aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build, tag, and push image
+        env:
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          docker build -t $REGISTRY/$ECR_REPOSITORY:$COMMIT_SHA \
+                       -t $REGISTRY/$ECR_REPOSITORY:latest .
+          docker push --all-tags $REGISTRY/$ECR_REPOSITORY
+          echo "### Pushed \`$REGISTRY/$ECR_REPOSITORY:$COMMIT_SHA\`" >> $GITHUB_STEP_SUMMARY
